@@ -185,6 +185,34 @@ class GroupPostCreate(BaseModel):
     media_url: Optional[str] = None
 
 
+class StoreCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    bio: str = ""
+    banner_url: Optional[str] = None
+    paypal_url: Optional[str] = None
+
+
+class StoreUpdate(BaseModel):
+    name: Optional[str] = None
+    bio: Optional[str] = None
+    banner_url: Optional[str] = None
+    paypal_url: Optional[str] = None
+
+
+class ProductCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = ""
+    price: float = Field(ge=0)
+    photos: list[str] = Field(default_factory=list)
+
+
+class ProductUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    price: Optional[float] = None
+    photos: Optional[list[str]] = None
+
+
 # ---------------------------------------------------------------------------
 # Auth helpers
 # ---------------------------------------------------------------------------
@@ -595,6 +623,156 @@ async def add_group_post(group_id: str, payload: GroupPostCreate, user: dict = D
     return {k: v for k, v in p.items() if k != "_id"}
 
 
+# ----- Marketplace: stores + products -----
+async def _store_with_owner(store: dict) -> dict:
+    owner = await db.users.find_one({"id": store["owner_id"]}, {"_id": 0})
+    store = {k: v for k, v in store.items() if k != "_id"}
+    store["owner"] = {
+        "id": owner["id"],
+        "username": owner["username"],
+        "display_name": owner["display_name"],
+        "avatar_url": owner.get("avatar_url"),
+    } if owner else None
+    return store
+
+
+@api.get("/stores")
+async def list_stores(q: str = ""):
+    flt = {}
+    if q:
+        flt = {"name_lower": {"$regex": q.lower(), "$options": "i"}}
+    cursor = db.stores.find(flt, {"_id": 0}).sort("created_at", -1).limit(100)
+    stores = await cursor.to_list(length=100)
+    out = []
+    for s in stores:
+        s = await _store_with_owner(s)
+        s["product_count"] = await db.products.count_documents({"store_id": s["id"]})
+        out.append(s)
+    return out
+
+
+@api.get("/stores/mine")
+async def my_store(user: dict = Depends(get_current_user)):
+    s = await db.stores.find_one({"owner_id": user["id"]}, {"_id": 0})
+    return await _store_with_owner(s) if s else None
+
+
+@api.get("/stores/by-user/{username}")
+async def store_by_user(username: str):
+    u = await db.users.find_one({"username": username.lower().lstrip("@")}, {"_id": 0})
+    if not u:
+        raise HTTPException(404, "User not found")
+    s = await db.stores.find_one({"owner_id": u["id"]}, {"_id": 0})
+    if not s:
+        return None
+    return await _store_with_owner(s)
+
+
+@api.get("/stores/{store_id}")
+async def get_store(store_id: str):
+    s = await db.stores.find_one({"id": store_id}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Store not found")
+    return await _store_with_owner(s)
+
+
+@api.post("/stores")
+async def create_store(payload: StoreCreate, user: dict = Depends(get_current_user)):
+    if await db.stores.find_one({"owner_id": user["id"]}, {"_id": 0}):
+        raise HTTPException(400, "You already have a store. Edit it instead.")
+    sid = str(uuid.uuid4())
+    doc = {
+        "id": sid,
+        "owner_id": user["id"],
+        "name": payload.name.strip(),
+        "name_lower": payload.name.strip().lower(),
+        "bio": payload.bio,
+        "banner_url": payload.banner_url,
+        "paypal_url": payload.paypal_url,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.stores.insert_one(doc)
+    return await _store_with_owner(doc)
+
+
+@api.put("/stores/{store_id}")
+async def update_store(store_id: str, payload: StoreUpdate, user: dict = Depends(get_current_user)):
+    s = await db.stores.find_one({"id": store_id}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Store not found")
+    if s["owner_id"] != user["id"]:
+        raise HTTPException(403, "Not your store.")
+    updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+    if "name" in updates:
+        updates["name_lower"] = updates["name"].strip().lower()
+        updates["name"] = updates["name"].strip()
+    if updates:
+        await db.stores.update_one({"id": store_id}, {"$set": updates})
+    fresh = await db.stores.find_one({"id": store_id}, {"_id": 0})
+    return await _store_with_owner(fresh)
+
+
+@api.get("/stores/{store_id}/products")
+async def list_products(store_id: str):
+    cursor = db.products.find({"store_id": store_id}, {"_id": 0}).sort("created_at", -1).limit(200)
+    return await cursor.to_list(length=200)
+
+
+@api.post("/stores/{store_id}/products")
+async def add_product(store_id: str, payload: ProductCreate, user: dict = Depends(get_current_user)):
+    s = await db.stores.find_one({"id": store_id}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Store not found")
+    if s["owner_id"] != user["id"]:
+        raise HTTPException(403, "Not your store.")
+    p = {
+        "id": str(uuid.uuid4()),
+        "store_id": store_id,
+        "owner_id": user["id"],
+        "title": payload.title.strip(),
+        "description": payload.description,
+        "price": float(payload.price),
+        "photos": payload.photos,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.products.insert_one(p)
+    return {k: v for k, v in p.items() if k != "_id"}
+
+
+@api.get("/products/{product_id}")
+async def get_product(product_id: str):
+    p = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(404, "Product not found")
+    store = await db.stores.find_one({"id": p["store_id"]}, {"_id": 0})
+    p["store"] = await _store_with_owner(store) if store else None
+    return p
+
+
+@api.put("/products/{product_id}")
+async def update_product(product_id: str, payload: ProductUpdate, user: dict = Depends(get_current_user)):
+    p = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(404, "Product not found")
+    if p["owner_id"] != user["id"]:
+        raise HTTPException(403, "Not your product.")
+    updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+    if updates:
+        await db.products.update_one({"id": product_id}, {"$set": updates})
+    return await db.products.find_one({"id": product_id}, {"_id": 0})
+
+
+@api.delete("/products/{product_id}")
+async def delete_product(product_id: str, user: dict = Depends(get_current_user)):
+    p = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(404, "Product not found")
+    if p["owner_id"] != user["id"]:
+        raise HTTPException(403, "Not your product.")
+    await db.products.delete_one({"id": product_id})
+    return {"deleted": True}
+
+
 # ---------------------------------------------------------------------------
 # Seed
 # ---------------------------------------------------------------------------
@@ -688,6 +866,75 @@ async def seed_database():
         for uid in user_ids:
             await db.group_members.insert_one({"group_id": gid, "user_id": uid, "joined_at": datetime.now(timezone.utc).isoformat()})
 
+    # Stores + products (marketplace seed)
+    stores_data = [
+        {
+            "owner_username": "aria",
+            "name": "Aria's Words",
+            "bio": "Hand-stitched zines and prints about late-diagnosed life.",
+            "banner_url": "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1200&q=80",
+            "paypal_url": "https://paypal.me/aria",
+            "products": [
+                {"title": "Late Diagnosis Zine — Vol. 1", "description": "32-page hand-stitched zine. Essays on finding out at 32.", "price": 14.0,
+                 "photos": ["https://images.unsplash.com/photo-1519682337058-a94d519337bc?w=900&q=80"]},
+                {"title": "Pattern Print — Set of 3", "description": "A3 risograph prints in chartreuse and rust.", "price": 28.0,
+                 "photos": ["https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=900&q=80"]},
+            ],
+        },
+        {
+            "owner_username": "sam",
+            "name": "Sam's Sensory Lab",
+            "bio": "Stim gear, weighted things, and tactile treasures.",
+            "banner_url": "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1200&q=80",
+            "paypal_url": "https://paypal.me/sam",
+            "products": [
+                {"title": "Marble Fidget — Bronze", "description": "Cool to the touch, palm-sized.", "price": 22.0,
+                 "photos": ["https://images.unsplash.com/photo-1606813907291-d86efa9b94db?w=900&q=80"]},
+                {"title": "Weighted Eye Pillow", "description": "Lavender + flax. 1.2 lb.", "price": 18.0,
+                 "photos": ["https://images.unsplash.com/photo-1583947582886-f40ec3522a4f?w=900&q=80"]},
+                {"title": "Textured Worry Stone", "description": "River-tumbled, smooth on one side, ridged on the other.", "price": 9.0,
+                 "photos": ["https://images.unsplash.com/photo-1519183071298-a2962feb14f4?w=900&q=80"]},
+            ],
+        },
+        {
+            "owner_username": "jordan",
+            "name": "Jordan Builds",
+            "bio": "Side-project software, dev kits, and the occasional sticker pack.",
+            "banner_url": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&q=80",
+            "paypal_url": "https://paypal.me/jordan",
+            "products": [
+                {"title": "ADHD Focus Timer (PDF + Notion)", "description": "A 25/5 timer template + companion ritual deck.", "price": 7.0,
+                 "photos": ["https://images.unsplash.com/photo-1495364141860-b0d03eccd065?w=900&q=80"]},
+                {"title": "Hyperfocus Sticker Pack", "description": "Vinyl, weatherproof, 6 pieces.", "price": 12.0,
+                 "photos": ["https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?w=900&q=80"]},
+            ],
+        },
+    ]
+    uname_to_id = {u["username"]: uid for u, uid in zip(users_data, user_ids)}
+    for sd in stores_data:
+        sid = str(uuid.uuid4())
+        await db.stores.insert_one({
+            "id": sid,
+            "owner_id": uname_to_id[sd["owner_username"]],
+            "name": sd["name"],
+            "name_lower": sd["name"].lower(),
+            "bio": sd["bio"],
+            "banner_url": sd["banner_url"],
+            "paypal_url": sd["paypal_url"],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+        for prod in sd["products"]:
+            await db.products.insert_one({
+                "id": str(uuid.uuid4()),
+                "store_id": sid,
+                "owner_id": uname_to_id[sd["owner_username"]],
+                "title": prod["title"],
+                "description": prod["description"],
+                "price": prod["price"],
+                "photos": prod["photos"],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            })
+
     logger.info("Seed complete.")
 
 
@@ -710,6 +957,7 @@ async def on_startup():
     await db.users.create_index("username", unique=True)
     await db.users.create_index("email", unique=True)
     await db.groups.create_index("name_lower", unique=True)
+    await db.stores.create_index("owner_id", unique=True)
     await seed_database()
 
 

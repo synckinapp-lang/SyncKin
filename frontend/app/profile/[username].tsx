@@ -34,6 +34,8 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("Posts");
   const [posts, setPosts] = useState<any[]>([]);
+  const [store, setStore] = useState<any>(null);
+  const [storeProducts, setStoreProducts] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     if (!username) return;
@@ -42,6 +44,14 @@ export default function ProfileScreen() {
       setProfile(p);
       const list = await api<any[]>(`/posts/by/${username}`);
       setPosts(list);
+      const s = await api<any>(`/stores/by-user/${username}`);
+      setStore(s);
+      if (s) {
+        const prods = await api<any[]>(`/stores/${s.id}/products`);
+        setStoreProducts(prods);
+      } else {
+        setStoreProducts([]);
+      }
     } catch (e) {
       console.warn(e);
     }
@@ -175,6 +185,57 @@ export default function ProfileScreen() {
                   </Pressable>
                 )
               ))}
+            </View>
+          )
+        ) : tab === "Store" ? (
+          store ? (
+            <View>
+              <Pressable
+                testID="profile-store-card"
+                onPress={() => router.push(`/store/${store.id}`)}
+                style={profStoreStyles.card}
+              >
+                {store.banner_url ? (
+                  <Image source={{ uri: store.banner_url }} style={profStoreStyles.banner} />
+                ) : (
+                  <View style={[profStoreStyles.banner, { backgroundColor: Colors.primaryLight, alignItems: "center", justifyContent: "center" }]}>
+                    <Ionicons name="storefront-outline" size={32} color={Colors.primary} />
+                  </View>
+                )}
+                <View style={profStoreStyles.cardBody}>
+                  <Text style={profStoreStyles.storeName}>{store.name}</Text>
+                  {store.bio ? <Text style={profStoreStyles.storeBio} numberOfLines={2}>{store.bio}</Text> : null}
+                </View>
+              </Pressable>
+              <View style={styles.grid}>
+                {storeProducts.map((p: any) => (
+                  <Pressable key={p.id} style={styles.gridItem} onPress={() => router.push(`/product/${p.id}`)}>
+                    {p.photos?.[0] ? (
+                      <Image source={{ uri: p.photos[0] }} style={styles.gridImg} />
+                    ) : (
+                      <View style={[styles.gridImg, { backgroundColor: Colors.bgTint, alignItems: "center", justifyContent: "center" }]}>
+                        <Ionicons name="image-outline" size={24} color={Colors.textSubtle} />
+                      </View>
+                    )}
+                    <Text numberOfLines={1} style={profStoreStyles.priceTag}>${p.price.toFixed(2)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTxt}>
+                {profile.is_self ? "You haven't opened a store yet." : "No store yet."}
+              </Text>
+              {profile.is_self ? (
+                <Pressable
+                  testID="open-store-from-profile"
+                  onPress={() => router.push("/store/edit")}
+                  style={[profStoreStyles.openBtn, { marginTop: Spacing.md }]}
+                >
+                  <Text style={profStoreStyles.openBtnTxt}>Open my store</Text>
+                </Pressable>
+              ) : null}
             </View>
           )
         ) : (

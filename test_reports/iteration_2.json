@@ -1,0 +1,47 @@
+{
+  "summary": "Marketplace iteration: 41/41 backend pytest tests pass (16 new + 25 prior). Marketplace tab, store detail and product detail render correctly on mobile viewport with search filter, PayPal CTA in maroon ('Pay $14.00 with PayPal'), and the 'Open your own storefront' chartreuse CTA for users without a store (maya). CRITICAL: Profile screen crashes with a RED-SCREEN ReferenceError ('profStoreStyles is not defined') the moment the user navigates to the Store tab on ANY profile — both Aria (has a store) and Maya (no store). Other previously working flows (login, For You feed, Groups list, fundraiser/progress bars) remain intact.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "app/profile/[username].tsx",
+        "issue": "ReferenceError: profStoreStyles is not defined. The Store tab branch references profStoreStyles.card / .banner / .cardBody / .storeName / .storeBio / .priceTag / .openBtn / .openBtnTxt (lines 196, 199, 201, 205, 206, 207, 220, 234, 236) but no `const profStoreStyles = StyleSheet.create({...})` block exists in the file. Causes a red-screen crash of the entire ProfileScreen as soon as the Store tab is rendered (for both seeded stores like aria and the 'Open my store' CTA path for users without one like maya).",
+        "testID": "profile-tab-store / profile-store-card / open-store-from-profile",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All screens (web preview)", "issues": ["Non-blocking RN-Web console warnings persist: 'shadow* style props are deprecated' and 'Image style.resizeMode is deprecated' — same as iteration 1."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_synckin_backend.py",
+    "/app/backend/tests/test_marketplace.py (new)",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX: Add `const profStoreStyles = StyleSheet.create({ card: {...}, banner: {...}, cardBody: {...}, storeName: {...}, storeBio: {...}, priceTag: {...}, openBtn: {...}, openBtnTxt: {...} })` to /app/frontend/app/profile/[username].tsx (sibling to the existing `styles` object). Until added, the Profile Store tab is unusable on every profile.",
+    "(Optional) Suppress the RN-Web `shadow*` and `Image.resizeMode` deprecation warnings to keep console clean."
+  ],
+  "critical_code_review_comments": [
+    "server.py marketplace section is well-structured: stores have a unique index on owner_id, owner is hydrated consistently via _store_with_owner, product_count returned on list, and 403 enforcement matches the spec on PUT /stores/{id}, POST /stores/{id}/products, PUT/DELETE /products/{id}.",
+    "GET /stores/by-user/{username} returns null with 200 when the user exists but has no store (correct) and 404 only when the user doesn't exist — matches the spec.",
+    "Profile [username].tsx renders a Store-tab section that depends on a StyleSheet object that was never created. This is a hard ReferenceError caught only at runtime. Recommend ESLint no-undef or a quick TypeScript strict pass would have caught this pre-commit.",
+    "server.py is now ~960 lines — past the 700-line guideline. Splitting into routers (auth, posts, groups, users, marketplace) is increasingly worth it."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_marketplace.py (new)"
+  ],
+  "success_rate": {"backend": "100% (41/41)", "frontend": "Marketplace tab, store detail, product detail, search filter, PayPal CTA all verified working. Profile Store tab BROKEN (red-screen) for all profiles."},
+  "seed_data_creation": "Marketplace seed (3 stores + 7 products) executed cleanly. Pytest may have created a 'TEST Maya Store' on maya during the CRUD/permissions test — this persists across runs unless cleaned. If a re-test wants Maya to start without a store, drop her store doc (db.stores.delete_one({owner_id: maya_id})) or recreate the DB.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml` (41 tests, ~10s). UI testIDs verified: marketplace-screen, store-search, store-create-or-edit, open-store-btn, my-store-banner, store-{id}, store-detail, edit-store-btn, add-product-btn, product-{id}, product-detail, buy-now-btn ('Pay $X.XX with PayPal'), go-to-store, delete-product-btn, profile-tab-store, profile-store-card, open-store-from-profile. After main agent adds profStoreStyles, re-test: (1) /profile/aria → Store tab shows profile-store-card + product grid; (2) /profile/maya → Store tab shows 'Open my store' CTA wired to /store/edit. Also worth verifying /store/edit and /product/new screens visually (not covered this run since they were unblocked by login state and the profile crash redirected focus).",
+  "rca_of_issue": "ROOT CAUSE: /app/frontend/app/profile/[username].tsx references a `profStoreStyles` StyleSheet (8 distinct keys across lines 196-236) that was never declared in the module. JavaScript ReferenceError fires during the Store tab branch of the JSX render, which React catches and renders LogBox red-screen for the entire ProfileScreen. REPRO: Login as anyone → tap any profile (own or other) → tap the 'Store' tab → red-screen 'profStoreStyles is not defined'. MITIGATION: Add a `StyleSheet.create({...})` block named `profStoreStyles` containing card (rounded container w/ overflow:hidden, marginHorizontal Spacing.lg, marginTop Spacing.md, backgroundColor Colors.bgSoft), banner (height ~140, width '100%'), cardBody (padding Spacing.md), storeName (Type.h3/bodySemi, Colors.text), storeBio (Type.caption, Colors.textMuted), priceTag (Type.captionMed, color Colors.text, paddingTop 4), openBtn (paddingVertical Spacing.md, paddingHorizontal Spacing.xl, backgroundColor Colors.primary, borderRadius Radius.pill, alignItems:'center'), openBtnTxt (Type.bodySemi, color Colors.inverse). Then re-run the Profile Store-tab flow."
+}
