@@ -1,9 +1,11 @@
 import { Redirect } from "expo-router";
 import { useAuth } from "@/src/auth";
+import Landing from "./onboarding/landing";
 
 export default function Index() {
   const { user, loading } = useAuth();
-  // While auth check is in flight, treat as not-logged-in so we go to landing immediately.
-  if (loading || !user) return <Redirect href="/onboarding/landing" />;
-  return <Redirect href="/(tabs)" />;
+  // Logged-in users go to the tabs.
+  if (!loading && user) return <Redirect href="/(tabs)" />;
+  // Everyone else sees the Landing screen at the root URL — no blank flash.
+  return <Landing />;
 }
