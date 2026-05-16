@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { api, isCloudinaryConfigured, uploadToCloudinary } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { Colors, Radius, Spacing, Type } from "@/src/theme";
 
 type Store = {
@@ -19,6 +20,7 @@ type Store = {
 };
 
 export default function StoreEdit() {
+  const { user } = useAuth();
   const [store, setStore] = useState<Store | null>(null);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
@@ -39,12 +41,15 @@ export default function StoreEdit() {
           setBio(mine.bio);
           setPaypal(mine.paypal_url || "");
           setBannerUri(mine.banner_url);
+        } else if (user?.paypal_url) {
+          // Prefill new store's PayPal from the user's profile PayPal handle
+          setPaypal(user.paypal_url);
         }
       } finally {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [user]);
 
   const pickBanner = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -140,7 +145,9 @@ export default function StoreEdit() {
             autoCapitalize="none"
           />
           <Text style={styles.hint}>
-            All payments happen externally on PayPal. SyncKin never holds funds.
+            {user?.paypal_url && !store
+              ? "Pre-filled from your profile. You can override it for this store."
+              : "All payments happen externally on PayPal. SyncKin never holds funds."}
           </Text>
 
           {err ? <Text style={styles.err}>{err}</Text> : null}

@@ -8,6 +8,7 @@ export type User = {
   email?: string;
   bio?: string;
   avatar_url?: string | null;
+  paypal_url?: string | null;
   fundraiser_enabled?: boolean;
   fundraiser_goal?: number;
   fundraiser_raised?: number;

@@ -153,6 +153,7 @@ class UserUpdate(BaseModel):
     display_name: Optional[str] = None
     bio: Optional[str] = None
     avatar_url: Optional[str] = None
+    paypal_url: Optional[str] = None
     fundraiser_enabled: Optional[bool] = None
     fundraiser_goal: Optional[float] = None
     fundraiser_raised: Optional[float] = None
@@ -233,10 +234,11 @@ def public_user(doc: dict) -> dict:
         "email": doc.get("email"),
         "bio": doc.get("bio", ""),
         "avatar_url": doc.get("avatar_url"),
+        "paypal_url": doc.get("paypal_url"),
         "fundraiser_enabled": doc.get("fundraiser_enabled", False),
         "fundraiser_goal": doc.get("fundraiser_goal", 0),
         "fundraiser_raised": doc.get("fundraiser_raised", 0),
-        "fundraiser_paypal_url": doc.get("fundraiser_paypal_url"),
+        "fundraiser_paypal_url": doc.get("fundraiser_paypal_url") or doc.get("paypal_url"),
         "progress_enabled": doc.get("progress_enabled", False),
         "progress_percent": doc.get("progress_percent", 0),
         "created_at": doc.get("created_at"),

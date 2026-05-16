@@ -12,6 +12,7 @@ export default function EditProfile() {
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [paypalUrl, setPaypalUrl] = useState("");
   const [fundEnabled, setFundEnabled] = useState(false);
   const [fundGoal, setFundGoal] = useState("");
   const [fundRaised, setFundRaised] = useState("");
@@ -44,6 +45,7 @@ export default function EditProfile() {
           display_name: displayName.trim(),
           bio: bio.trim(),
           avatar_url: avatarUrl.trim() || null,
+          paypal_url: paypalUrl.trim() || null,
           fundraiser_enabled: fundEnabled,
           fundraiser_goal: parseFloat(fundGoal) || 0,
           fundraiser_raised: parseFloat(fundRaised) || 0,
@@ -135,6 +137,7 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: "row", alignItems: "center", paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
   toggleLabel: { ...Type.bodyMedium, color: Colors.text },
   toggleHint: { ...Type.caption, color: Colors.textMuted, marginTop: 2 },
+  fieldHint: { ...Type.caption, color: Colors.textMuted, marginTop: -Spacing.sm, marginBottom: Spacing.md },
   err: { ...Type.caption, color: Colors.error, marginVertical: Spacing.sm },
   primaryBtn: { backgroundColor: Colors.primary, paddingVertical: 16, borderRadius: Radius.pill, alignItems: "center", marginTop: Spacing.lg, minHeight: 48, justifyContent: "center" },
   primaryBtnTxt: { ...Type.bodySemi, color: Colors.inverse },
