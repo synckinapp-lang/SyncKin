@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,14 +10,15 @@ export default function Landing() {
     <SafeAreaView style={styles.safe} testID="landing-screen">
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.brand}>
-          <View style={styles.logoMark}>
-            <Ionicons name="infinite" size={28} color={Colors.primary} />
-          </View>
-          <Text style={styles.brandName}>SyncKin</Text>
+          <Image
+            source={{ uri: "https://customer-assets.emergentagent.com/job_neurokind-app/artifacts/ojs1129i_2-removebg-preview-2-removebg-preview.png" }}
+            style={styles.logoImg}
+            resizeMode="contain"
+          />
         </View>
 
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>A PRIVATE COMMUNITY</Text>
+          <Text style={styles.eyebrow}>ND SOCIAL CLUB</Text>
           <Text style={styles.heroTitle}>Find people whose brains work like yours.</Text>
           <Text style={styles.heroBody}>
             SyncKin is a verified space for neurodivergent folks — autistic, ADHD, AuDHD, sensory-different,
@@ -64,12 +65,8 @@ export default function Landing() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
   scroll: { padding: Spacing.lg, paddingBottom: Spacing.xl },
-  brand: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.xl },
-  logoMark: {
-    width: 40, height: 40, borderRadius: 12,
-    backgroundColor: Colors.primaryLight, alignItems: "center", justifyContent: "center",
-  },
-  brandName: { ...Type.h3, color: Colors.text },
+  brand: { alignItems: "center", marginTop: Spacing.md, marginBottom: Spacing.xl },
+  logoImg: { width: 220, height: 130 },
   hero: { marginBottom: Spacing.xl },
   eyebrow: { ...Type.label, color: Colors.primary, marginBottom: Spacing.sm },
   heroTitle: { ...Type.h1, color: Colors.text, marginBottom: Spacing.md },

@@ -106,10 +106,11 @@ export default function ForYou() {
 function Header({ user }: { user: any }) {
   return (
     <View style={styles.header}>
-      <View>
-        <Text style={styles.brand}>SyncKin</Text>
-        <Text style={styles.brandSub}>for you</Text>
-      </View>
+      <Image
+        source={{ uri: "https://customer-assets.emergentagent.com/job_neurokind-app/artifacts/ojs1129i_2-removebg-preview-2-removebg-preview.png" }}
+        style={styles.headerLogo}
+        resizeMode="contain"
+      />
       <Pressable
         testID="header-profile-btn"
         onPress={() => router.push(`/profile/${user?.username}`)}
@@ -182,6 +183,7 @@ function PostCard({ post, onLike, onSave }: { post: Post; onLike: () => void; on
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  headerLogo: { width: 130, height: 44 },
   brand: { ...Type.h2, color: Colors.text },
   brandSub: { ...Type.label, color: Colors.primary, marginTop: -2 },
   avatarBtn: { width: 40, height: 40, borderRadius: 20, overflow: "hidden" },

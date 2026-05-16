@@ -1,5 +1,4 @@
 import React from "react";
-import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
 import {
   useFonts,
@@ -15,20 +14,13 @@ import { AuthProvider } from "@/src/auth";
 import { Colors } from "@/src/theme";
 
 export default function RootLayout() {
-  const [loaded] = useFonts({
+  // Load fonts but don't block the app — fall back to system font until they arrive.
+  useFonts({
     Montserrat_400Regular,
     Montserrat_500Medium,
     Montserrat_600SemiBold,
     Montserrat_700Bold,
   });
-
-  if (!loaded) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={Colors.primary} />
-      </View>
-    );
-  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.bg }}>
