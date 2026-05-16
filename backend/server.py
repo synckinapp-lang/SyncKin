@@ -1110,6 +1110,40 @@ async def seed_database():
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
 
+    # Events seed
+    events_data = [
+        {"host": "aria", "title": "Late-Diagnosis Reading Circle", "description": "Bring a passage that moved you. We'll read aloud, share, and have tea. Camera-optional.", "days": 3, "fmt": "online", "url": "https://meet.example.com/late-dx", "cost_type": "free"},
+        {"host": "sam", "title": "Sensory Sunday Brunch", "description": "Low-light cafe. Quiet music. We'll keep the table small.", "days": 6, "fmt": "in_person", "addr": "Three Elms Cafe, Brooklyn, NY", "cost_type": "paid", "amount": 12, "paypal": "https://paypal.me/sam"},
+        {"host": "jordan", "title": "Hyperfocus Co-working", "description": "3-hour virtual co-working sprint with a 25/5 timer. Cameras off welcome.", "days": 1, "fmt": "online", "url": "https://meet.example.com/coworking", "cost_type": "free"},
+        {"host": "maya", "title": "Pattern Walks in the Park", "description": "Slow walk noticing patterns in nature. We barely talk. It's perfect.", "days": 9, "fmt": "in_person", "addr": "Prospect Park, Grand Army entrance", "cost_type": "free"},
+        {"host": "aria", "title": "Zine-Making Workshop", "description": "Hand-stitched 8-page zines. Materials provided. Cap: 8 people.", "days": 14, "fmt": "in_person", "addr": "Tilden Library, Community Room A", "cost_type": "paid", "amount": 25, "paypal": "https://paypal.me/aria"},
+    ]
+    event_covers = [
+        "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=1200&q=80",
+        "https://images.unsplash.com/photo-1559329007-40df8a9345d8?w=1200&q=80",
+        "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1200&q=80",
+        "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1200&q=80",
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1200&q=80",
+    ]
+    now = datetime.now(timezone.utc)
+    for i, e in enumerate(events_data):
+        starts = (now + timedelta(days=e["days"], hours=18)).replace(microsecond=0)
+        await db.events.insert_one({
+            "id": str(uuid.uuid4()),
+            "host_id": uname_to_id[e["host"]],
+            "title": e["title"],
+            "description": e["description"],
+            "starts_at": starts.isoformat(),
+            "format": e["fmt"],
+            "location_address": e.get("addr"),
+            "location_url": e.get("url"),
+            "cost_type": e["cost_type"],
+            "cost_amount": e.get("amount", 0),
+            "paypal_url": e.get("paypal"),
+            "cover_url": event_covers[i % len(event_covers)],
+            "created_at": now.isoformat(),
+        })
+
     logger.info("Seed complete.")
 
 
