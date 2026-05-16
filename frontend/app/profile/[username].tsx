@@ -287,3 +287,14 @@ const styles = StyleSheet.create({
   gridText: { backgroundColor: Colors.bgSoft, padding: Spacing.sm, justifyContent: "center", borderRadius: 4 },
   gridTextContent: { ...Type.caption, color: Colors.text },
 });
+
+const profStoreStyles = StyleSheet.create({
+  card: { margin: Spacing.lg, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, overflow: "hidden" },
+  banner: { width: "100%", height: 120, backgroundColor: Colors.bgTint },
+  cardBody: { padding: Spacing.md },
+  storeName: { ...Type.h3, color: Colors.text },
+  storeBio: { ...Type.caption, color: Colors.textMuted, marginTop: 4 },
+  priceTag: { position: "absolute", left: 6, bottom: 6, ...Type.label, color: Colors.inverse, backgroundColor: Colors.primary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  openBtn: { paddingHorizontal: Spacing.lg, paddingVertical: 10, borderRadius: Radius.pill, backgroundColor: Colors.primary, minHeight: 40, justifyContent: "center" },
+  openBtnTxt: { ...Type.captionMed, color: Colors.inverse },
+});

@@ -3,46 +3,50 @@
 ## Vision
 A private, verified social media community for neurodivergent people. Calm, accessible, intentionally pressure-free — no follower / following / like counts displayed anywhere. Users can still like, comment, follow, friend, share, and save — silently.
 
-## MVP scope (this iteration)
-Deep on: **Onboarding (quiz + signup/waitlist) · For You feed · Groups · Profile**. Events, Projects, Marketplace are stubbed with "Coming Soon" placeholders inside the 5-tab navigation, ready for next iteration.
+## Modules
+- **Onboarding**: Landing → 30-question quiz across 7 categories (≥35% in any qualifies) → success + signup OR waitlist.
+- **For You** (TikTok-style vertical feed): text/photo/video posts. Silent like/comment/share/save. Floating "+" creates new post.
+- **Groups** (Reddit-style): create with name/description/rules. Group detail with composer + post feed.
+- **Profile**: Centered avatar/name/@username/bio + 3 silent action buttons (Follow/Friends/Message). Optional **maroon fundraiser bar** (PayPal-linked) and optional **chartreuse progress bar**. Tabs: Posts · Events · Store · Projects.
+- **Marketplace** ✅ NEW
+  - Storefront per user (unique): name, banner image, bio, PayPal URL.
+  - Product listings per store: title, description, price (USD), up to 8 photos.
+  - Marketplace tab lists all stores with banner/owner/bio/listing count + search.
+  - "Open your own storefront" CTA for users without a store; "Your Store" shortcut for owners.
+  - Product detail: photo carousel, title, price (chartreuse), description, store row, **maroon "Pay $X.XX with PayPal" CTA** that opens an external paypal.me URL (appends amount automatically).
+  - Profile Store tab: shows the user's store card + product grid (or "Open my store" CTA for self when none).
+  - **No in-app payments**. All transactions external via PayPal.
+- **Events** / **Projects**: still "Coming Soon" placeholders.
 
-## Onboarding flow
-1. **Landing** — apply CTA.
-2. **Quiz** — 30 questions across 7 categories (Social Communication, Attention & Focus, Sensory Processing, Executive Function, Patterns & Routines, Emotional Regulation, Learning & Processing). Scored 0–4 (Never→Always). Threshold: ≥35% in **any** category qualifies.
-3a. **Success → Signup** — display name, @username, email, password, optional bio.
-3b. **Waitlist** — collect email, framed as capacity, not failure.
-
-## Navigation
-Bottom tabs: For You · Groups · Events · Projects · Marketplace.
-
-## For You
-TikTok-style vertical scroll. Posts: avatar / username / caption / hashtags / media. Action icons: heart (like), comment, share, bookmark (save). **NO counts** anywhere. Floating "+" creates new post (text / image / video — Cloudinary).
-
-## Groups (Reddit-style)
-List with search. Anyone can create a group (name, description, rules). Group detail = about/rules + member composer + post feed (text/image/video).
-
-## Profile
-Centered avatar / display name / @username / bio / three centered action buttons (Follow · Friends · Message). Optional fundraiser bar (maroon, with goal/raised + PayPal URL). Optional project progress bar (chartreuse, %). Tabs: Posts · Events · Store · Projects. **No counts anywhere.**
-
-## Design
-- Primary: **Chartreuse** #7A9E00 (balanced, not dominant)
-- Accent: **Maroon** #8B2222 (sparingly — only fundraiser bars + critical accents)
-- Backgrounds: white + soft chartreuse tints (#F9FAF6, #F0F2EA)
-- Type: **Montserrat** (400/500/600/700)
-- 8pt spacing, pill buttons, calm motion, ≥48pt touch targets
+## Design tokens
+- Primary chartreuse `#7A9E00` (balanced)
+- Accent maroon `#8B2222` (sparingly — fundraiser bars, PayPal buy button)
+- Backgrounds: white + soft chartreuse tints
+- Font: Montserrat 400/500/600/700
+- Touch targets ≥ 44pt, pill buttons, gentle motion.
 
 ## Auth
-JWT-based custom auth. Password hashed with Argon2 (pwdlib). Token = 30-day TTL, stored in Expo SecureStore.
+JWT custom auth (pwdlib argon2). Token in Expo SecureStore. 30-day TTL.
 
 ## Integrations
-- **Cloudinary** (unsigned upload preset) for image/video posts. Env vars: `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME`, `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET`. Currently NOT configured — text posts work; image/video uploads show a friendly note until creds are added.
+- **Cloudinary** (unsigned): `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=dozbfhxlv`, `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET=rfu6rpod`. Used for post media, store banners, product photos.
+- **PayPal**: external paypal.me redirect via Linking.openURL.
 
 ## Backend (FastAPI + MongoDB)
-- /api/quiz/questions, /api/quiz/score
-- /api/auth/signup, /api/auth/login, /api/auth/me (GET/PUT), /api/auth/waitlist
-- /api/users/{username} (+ /follow, /friend toggles)
-- /api/posts (create), /api/posts/feed, /api/posts/by/{username}, /api/posts/{id}/like, /save, /comments
-- /api/groups (CRUD-lite + /join), /api/groups/{id}/posts
+Routes (prefix `/api`):
+- `quiz/questions`, `quiz/score`
+- `auth/signup`, `auth/login`, `auth/me` (GET/PUT), `auth/waitlist`
+- `users/{u}`, `users/{u}/follow`, `users/{u}/friend`
+- `posts` (POST/feed), `posts/by/{u}`, `posts/{id}/like|save|comments`
+- `groups` (list/create), `groups/{id}` (+ `/join`, `/posts`)
+- `stores` (list/create), `stores/mine`, `stores/by-user/{u}`, `stores/{id}` (GET/PUT), `stores/{id}/products` (list/POST)
+- `products/{id}` (GET/PUT/DELETE)
 
 ## Seed
-4 demo users (maya, jordan, sam, aria), 8 posts, 5 groups. Aria has a fundraiser bar. Jordan has a progress bar. All passwords `password123`.
+- 4 users (maya, jordan, sam, aria) — all `password123`. Aria has fundraiser bar. Jordan has progress bar.
+- 8 demo posts, 5 groups.
+- 3 stores: Aria's Words, Sam's Sensory Lab, Jordan Builds — 7 products, each linked to a paypal.me/{owner}.
+
+## Tests
+- 41 backend pytest tests pass (16 marketplace-specific).
+- Frontend manually verified on web + previewable in Expo Go.
