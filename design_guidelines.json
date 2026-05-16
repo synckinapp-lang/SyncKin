@@ -1,0 +1,196 @@
+{
+  "project_name": "SyncKin",
+  "theme": "light",
+  "archetype": "Organic & Earthy / Calm Utility",
+  "rationale": "Neurodivergent-friendly design requires low cognitive load, predictable structures, generous whitespace, and a calm palette. The app uses 'Chartreuse' as the primary action color and 'Maroon' sparingly for critical accents (like fundraisers), anchored entirely in white and warm light backgrounds. The design entirely removes social comparison metrics (no counts) to foster a healthy, pressure-free environment.",
+  "colors": {
+    "background": {
+      "primary": "#FFFFFF",
+      "secondary": "#F9FAF6",
+      "tertiary": "#F0F2EA"
+    },
+    "brand": {
+      "primary": "#7A9E00",
+      "primary_light": "#E8F0D1",
+      "accent": "#8B2222",
+      "accent_light": "#F2D5D5"
+    },
+    "text": {
+      "primary": "#1A1C18",
+      "secondary": "#5C6351",
+      "tertiary": "#8F9683",
+      "inverse": "#FFFFFF"
+    },
+    "ui": {
+      "border": "#E2E6D9",
+      "divider": "#E2E6D9",
+      "success": "#7A9E00",
+      "error": "#8B2222"
+    }
+  },
+  "typography": {
+    "font_family": {
+      "primary": "Montserrat",
+      "fallback": "sans-serif"
+    },
+    "sizes": {
+      "h1": { "fontSize": 32, "lineHeight": 40, "letterSpacing": -0.5, "fontWeight": "700" },
+      "h2": { "fontSize": 24, "lineHeight": 32, "letterSpacing": -0.3, "fontWeight": "700" },
+      "h3": { "fontSize": 20, "lineHeight": 28, "letterSpacing": 0, "fontWeight": "600" },
+      "body_large": { "fontSize": 18, "lineHeight": 28, "letterSpacing": 0, "fontWeight": "400" },
+      "body": { "fontSize": 16, "lineHeight": 24, "letterSpacing": 0, "fontWeight": "400" },
+      "body_medium": { "fontSize": 16, "lineHeight": 24, "letterSpacing": 0, "fontWeight": "500" },
+      "caption": { "fontSize": 14, "lineHeight": 20, "letterSpacing": 0, "fontWeight": "400" },
+      "label": { "fontSize": 12, "lineHeight": 16, "letterSpacing": 0.5, "fontWeight": "600", "textTransform": "uppercase" }
+    }
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "xxl": 48
+  },
+  "layout_patterns": {
+    "screen_padding": 16,
+    "border_radius": {
+      "sm": 8,
+      "md": 12,
+      "lg": 16,
+      "pill": 9999
+    },
+    "shadows": {
+      "card": "0px 2px 8px rgba(26, 28, 24, 0.04)",
+      "none": "none"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": {
+        "backgroundColor": "#7A9E00",
+        "borderRadius": 9999,
+        "paddingVertical": 16,
+        "paddingHorizontal": 24,
+        "alignItems": "center"
+      },
+      "primary_text": {
+        "color": "#FFFFFF",
+        "fontWeight": "600",
+        "fontSize": 16
+      },
+      "secondary": {
+        "backgroundColor": "#F9FAF6",
+        "borderWidth": 1,
+        "borderColor": "#E2E6D9",
+        "borderRadius": 9999,
+        "paddingVertical": 16,
+        "paddingHorizontal": 24,
+        "alignItems": "center"
+      },
+      "secondary_text": {
+        "color": "#1A1C18",
+        "fontWeight": "600",
+        "fontSize": 16
+      }
+    },
+    "cards": {
+      "backgroundColor": "#FFFFFF",
+      "borderRadius": 16,
+      "borderWidth": 1,
+      "borderColor": "#E2E6D9",
+      "padding": 16,
+      "marginBottom": 16
+    },
+    "inputs": {
+      "backgroundColor": "#F9FAF6",
+      "borderWidth": 1,
+      "borderColor": "#E2E6D9",
+      "borderRadius": 12,
+      "padding": 16,
+      "fontSize": 16,
+      "color": "#1A1C18"
+    },
+    "progress_bar": {
+      "container": { "height": 8, "backgroundColor": "#E8F0D1", "borderRadius": 4 },
+      "fill": { "height": 8, "backgroundColor": "#7A9E00", "borderRadius": 4 }
+    },
+    "fundraiser_bar": {
+      "container": { "height": 8, "backgroundColor": "#F2D5D5", "borderRadius": 4 },
+      "fill": { "height": 8, "backgroundColor": "#8B2222", "borderRadius": 4 }
+    }
+  },
+  "screens": {
+    "onboarding": {
+      "flow": "Landing -> Quiz -> Success/Waitlist -> Account Creation",
+      "details": {
+        "landing": "Clean screen with logo, calm welcoming text, and large Chartreuse primary CTA 'Apply to Join'.",
+        "quiz": "Top progress bar. Question text centered. 5 segmented pill buttons for answers (Never to Always). Next button disabled until selected.",
+        "success": "Icon of checkmark, bold friendly 'You're one of us' text. Proceed to account creation.",
+        "account_creation": "Standard form inputs. Terms agreement. Chartreuse 'Create Account' button."
+      }
+    },
+    "navigation": {
+      "type": "Bottom Tabs",
+      "tabs": ["For You", "Groups", "Events", "Projects", "Marketplace"],
+      "styling": {
+        "activeTintColor": "#7A9E00",
+        "inactiveTintColor": "#8F9683",
+        "backgroundColor": "#FFFFFF",
+        "borderTopColor": "#E2E6D9"
+      }
+    },
+    "for_you_feed": {
+      "layout": "Vertical scroll. Videos autoplay, images fill width.",
+      "post_design": {
+        "header": "Row with Avatar (40x40 circle), Username (Medium 16), Time ago (Caption).",
+        "content": "Image/Video container max-height 80vh.",
+        "caption": "Body text with hashtags.",
+        "actions": "Row of icons: Heart (Like), MessageCircle (Comment), Share, Bookmark (Save). NO NUMBERS NEXT TO ICONS."
+      }
+    },
+    "groups": {
+      "layout": "List of available groups. Group detail page with feed.",
+      "group_card": "Name (H3), Description (Body), 'Join' button. No member counts.",
+      "feed": "Standard text/image/video posts. Same action bar as For You (no counts)."
+    },
+    "events": {
+      "layout": "List of events with filters (Chips: Online, In-Person, Free, Paid).",
+      "event_card": "Title, Date/Time, Location (or 'Online'), Host Username. 'RSVP' button (Chartreuse). If paid, indicate cost."
+    },
+    "projects": {
+      "layout": "Project feeds and details.",
+      "project_detail": "Title, Description. Progress bar (Chartreuse) for project status. Optional Fundraiser bar (Maroon). 'Watch' button. 'Open to Contributors' pill."
+    },
+    "marketplace": {
+      "layout": "Storefronts. 2-column grid for products.",
+      "product_card": "Image, Title, Price, 'View Details' -> goes to external PayPal."
+    },
+    "profile": {
+      "layout": "Header + Swipeable Tabs",
+      "header": "Avatar (centered, 100x100), Display Name (H2), @username (Caption). Bio (centered). Row of 3 buttons: Follow, Friends, Message. No follower/following counts.",
+      "tabs": ["Posts", "Events", "Store", "Projects"],
+      "optional_bars": "Fundraiser (Maroon) and Project Progress (Chartreuse) if active."
+    }
+  },
+  "global_rules": [
+    "NO COUNTS RULE: Do not display numeric values for followers, following, likes, or comments on any screen. Only show the interaction icons.",
+    "COLOR RULE: Chartreuse is primary but should be balanced by generous whitespace. Maroon is exclusively for fundraisers or rare alerts.",
+    "ACCESSIBILITY: Use high contrast text (#1A1C18) on light backgrounds. Buttons must have minimum 48px touch targets.",
+    "TESTING: Apply data-testid attributes to all interactive elements (e.g., data-testid='apply-btn', data-testid='post-like-icon').",
+    "REACT NATIVE EXPO: Use standard React Native components (View, Text, ScrollView, TouchableOpacity, FlatList) styled via StyleSheet or NativeWind/Tailwind."
+  ],
+  "media": {
+    "avatars": [
+      "https://images.unsplash.com/photo-1521146764736-56c929d59c83?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNDR8MHwxfHNlYXJjaHwzfHxkaXZlcnNlJTIwcGVyc29uJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzc4ODkxMjkwfDA&ixlib=rb-4.1.0&q=85",
+      "https://images.unsplash.com/photo-1607503873903-c5e95f80d7b9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNDR8MHwxfHNlYXJjaHw0fHxkaXZlcnNlJTIwcGVyc29uJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzc4ODkxMjkwfDA&ixlib=rb-4.1.0&q=85"
+    ],
+    "events": [
+      "https://images.unsplash.com/photo-1442504028989-ab58b5f29a4a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwyfHxjb21tdW5pdHklMjBnYXRoZXJpbmclMjBldmVudHxlbnwwfHx8fDE3Nzg4OTEyOTR8MA&ixlib=rb-4.1.0&q=85"
+    ],
+    "products": [
+      "https://images.unsplash.com/photo-1626207170381-168e9b40ed55?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODh8MHwxfHNlYXJjaHwxfHxoYW5kbWFkZSUyMGNyYWZ0JTIwcHJvZHVjdHxlbnwwfHx8fDE3Nzg4OTEyOTR8MA&ixlib=rb-4.1.0&q=85",
+      "https://images.unsplash.com/photo-1626207170385-2ff9f41a17e8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODh8MHwxfHNlYXJjaHwyfHxoYW5kbWFkZSUyMGNyYWZ0JTIwcHJvZHVjdHxlbnwwfHx8fDE3Nzg4OTEyOTR8MA&ixlib=rb-4.1.0&q=85"
+    ]
+  }
+}
