@@ -1,0 +1,42 @@
+{
+  "summary": "Events module backend testing: 64/64 pytest tests pass including 23 new event-module tests + full regression (auth, posts, groups, profile, marketplace). All 16 backend acceptance criteria from the spec verified (list filtering, by-user, detail with host+rsvped, create validations for in_person/online/paid/zero-cost/no-paypal, host-only PUT/DELETE 403, RSVP toggle, RSVPs list). FRONTEND CRITICAL ISSUE: the Events tab in Expo-web is serving a STALE BUNDLE (the old 'Events are coming next — COMING SOON' placeholder) instead of the new EventsScreen. The on-disk file /app/frontend/app/(tabs)/events.tsx is correct, but Metro's /app/frontend/.metro-cache contains pre-compiled bytecode for the old placeholder version. I cleared the cache + restarted Expo at the end of the run but did not re-run the full UI flow — main agent should verify after fresh bundle. All other regression flows (login, For You, Groups, Marketplace) confirmed working.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [{
+      "component": "app/(tabs)/events.tsx (stale Metro bundle)",
+      "issue": "Expo-web serves the OLD 'COMING SOON / Events are coming next' placeholder instead of the new EventsScreen. Filter chips (filter-upcoming/past/online/inperson/free/paid), create-event-btn, and event cards are NOT rendered. Source file on disk is correct (203 lines, has all testIDs); the .metro-cache contained a compiled version of the obsolete placeholder that only emits testID='events-screen' on an empty SafeAreaView wrapping <ComingSoon>. I deleted /app/frontend/.metro-cache/cache and restarted expo. Main agent must re-load the Events tab after fresh bundle to confirm.",
+      "testID": "events-screen / filter-* / create-event-btn / event-{id}",
+      "priority": "CRITICAL"
+    }],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_events.py (new, 23 tests)",
+    "/app/backend/tests/test_marketplace.py",
+    "/app/backend/tests/test_synckin_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "VERIFY: After the Metro cache wipe + expo restart I performed, hard-reload /events in the web preview. Expect EventsScreen with 3 filter-chip groups, 5 cards (Hyperfocus Co-working, Late-Diagnosis Reading Circle, Sensory Sunday Brunch, Pattern Walks in the Park, Zine-Making Workshop), + an Ionicons '+' create-event-btn in the header. If still showing 'COMING SOON', force a full Expo rebuild (e.g. `sudo supervisorctl restart expo` and ensure no other (tabs)/events.tsx exists in any backup folder).",
+    "(Optional) Move the events seed into seed_database() in server.py — events are currently only in MongoDB from a one-time seed run, so a `mongo drop` would leave 0 events while users/stores/products would be re-seeded. seed_database currently ends at line 1113 with no event inserts.",
+    "Reset stray test artifacts that may persist across runs: maya's paypal_url was once set by an earlier profile-update test (caused 1 paid-without-paypal validation to be skipped); I reset it to None and deleted a leaked 'TEST Event' on maya during this run."
+  ],
+  "critical_code_review_comments": [
+    "Events backend code (server.py 804-948) is correct: validations match spec, host-only checks enforced via 403, _event_with_host hydrates host {id, username, display_name, avatar_url} and computes rsvped per viewer. _id is excluded everywhere.",
+    "Events seed is NOT in server.py seed_database() — it only exists in MongoDB from a prior manual seed. If DB is wiped, list_events will return [] and the entire Events screen will look broken. RECOMMEND adding an events_data list to seed_database mirroring the 5 events already in the DB.",
+    "server.py is now 1142 lines — well past the 700-line guideline. Splitting into routers/{auth, posts, groups, marketplace, events, profile}.py is increasingly necessary.",
+    "Frontend events.tsx on disk is well-structured (203 lines, proper testIDs, FlatList + filter chips). The bug is purely a stale Metro bundle, not a code defect."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_events.py (new)",
+    "/app/frontend/.metro-cache/cache (deleted to bust stale bundle)"
+  ],
+  "success_rate": {"backend": "100% (64/64 pytest)", "frontend": "Not fully verified — Events tab served stale bundle. Auth + Marketplace + previous flows confirmed working in iter_2 still hold."},
+  "seed_data_creation": "No new seed data created. Cleaned up: deleted leaked TEST event on maya (UUID da0b64fe...), removed maya's TEST store + products, reset maya.paypal_url to None so paid-without-paypal validation tests pass deterministically.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml` (64 tests, ~75s, currently 100% pass). For frontend retest after main agent confirms Metro is serving the fresh bundle: login as maya → tap Events tab → expect 5 cards + filter chips → tap filter-online → 2 cards → tap filter-free → narrows further → tap Pattern Walks (maya's own) → expect cancel-event-btn + 'You're hosting this event' message → tap Sensory Sunday Brunch (paid) → tap rsvp-btn → navigates to /event/rsvp/{id} → pay-now-btn (maroon). Also /profile/aria Events tab → 2 cards; /profile/maya Events tab → 1 card.",
+  "rca_of_issue": "ROOT CAUSE: Metro's persistent cache at /app/frontend/.metro-cache/cache contained a compiled module for app/(tabs)/events.tsx that corresponds to a previous revision (a placeholder Events component that only rendered <SafeAreaView testID='events-screen'><ComingSoon ... title='Events are coming next' /></SafeAreaView>). When Expo-web served the JS bundle to the browser, it inlined this stale compiled module even though the source file on disk had been overwritten with the full EventsScreen (filter chips, FlatList, RSVP, etc). REPRO: visit /events on the live preview — see 'COMING SOON / Events are coming next' instead of filter chips + event cards. Verified via grep of cache: cache files at /app/frontend/.metro-cache/cache/cf/d499... and /37/c221... contain the older code referencing the ComingSoon component. MITIGATION (already applied): `rm -rf /app/frontend/.metro-cache/cache && sudo supervisorctl restart expo`. After bundle rebuilds the screen should match the on-disk source. If not, check for any backup/duplicate events.tsx (e.g. events.tsx.bak), and consider adding `EXPO_USE_FAST_RESOLVER` to 0 temporarily to confirm. Main agent should validate live."
+}

@@ -214,6 +214,32 @@ class ProductUpdate(BaseModel):
     photos: Optional[list[str]] = None
 
 
+class EventCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    description: str = ""
+    starts_at: str  # ISO datetime string
+    format: Literal["in_person", "online"]
+    location_address: Optional[str] = None
+    location_url: Optional[str] = None
+    cost_type: Literal["free", "paid"] = "free"
+    cost_amount: float = 0
+    paypal_url: Optional[str] = None
+    cover_url: Optional[str] = None
+
+
+class EventUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    starts_at: Optional[str] = None
+    format: Optional[Literal["in_person", "online"]] = None
+    location_address: Optional[str] = None
+    location_url: Optional[str] = None
+    cost_type: Optional[Literal["free", "paid"]] = None
+    cost_amount: Optional[float] = None
+    paypal_url: Optional[str] = None
+    cover_url: Optional[str] = None
+
+
 # ---------------------------------------------------------------------------
 # Auth helpers
 # ---------------------------------------------------------------------------
@@ -773,6 +799,153 @@ async def delete_product(product_id: str, user: dict = Depends(get_current_user)
         raise HTTPException(403, "Not your product.")
     await db.products.delete_one({"id": product_id})
     return {"deleted": True}
+
+
+# ----- Events -----
+async def _event_with_host(event: dict, viewer_id: Optional[str] = None) -> dict:
+    host = await db.users.find_one({"id": event["host_id"]}, {"_id": 0})
+    event = {k: v for k, v in event.items() if k != "_id"}
+    event["host"] = {
+        "id": host["id"],
+        "username": host["username"],
+        "display_name": host["display_name"],
+        "avatar_url": host.get("avatar_url"),
+    } if host else None
+    event["rsvped"] = bool(
+        viewer_id and await db.event_rsvps.find_one({"event_id": event["id"], "user_id": viewer_id}, {"_id": 0})
+    )
+    return event
+
+
+@api.get("/events")
+async def list_events(
+    when: Literal["upcoming", "past", "all"] = "upcoming",
+    fmt: Optional[Literal["in_person", "online"]] = None,
+    cost: Optional[Literal["free", "paid"]] = None,
+    viewer: Optional[dict] = Depends(optional_user),
+):
+    now_iso = datetime.now(timezone.utc).isoformat()
+    flt: dict = {}
+    if when == "upcoming":
+        flt["starts_at"] = {"$gte": now_iso}
+    elif when == "past":
+        flt["starts_at"] = {"$lt": now_iso}
+    if fmt:
+        flt["format"] = fmt
+    if cost:
+        flt["cost_type"] = cost
+    sort_dir = 1 if when != "past" else -1
+    cursor = db.events.find(flt, {"_id": 0}).sort("starts_at", sort_dir).limit(100)
+    items = await cursor.to_list(length=100)
+    return [await _event_with_host(e, viewer["id"] if viewer else None) for e in items]
+
+
+@api.get("/events/by/{username}")
+async def events_by_user(username: str, viewer: Optional[dict] = Depends(optional_user)):
+    u = await db.users.find_one({"username": username.lower().lstrip("@")}, {"_id": 0})
+    if not u:
+        raise HTTPException(404, "User not found")
+    cursor = db.events.find({"host_id": u["id"]}, {"_id": 0}).sort("starts_at", -1).limit(60)
+    items = await cursor.to_list(length=60)
+    return [await _event_with_host(e, viewer["id"] if viewer else None) for e in items]
+
+
+@api.get("/events/{event_id}")
+async def get_event(event_id: str, viewer: Optional[dict] = Depends(optional_user)):
+    e = await db.events.find_one({"id": event_id}, {"_id": 0})
+    if not e:
+        raise HTTPException(404, "Event not found")
+    return await _event_with_host(e, viewer["id"] if viewer else None)
+
+
+@api.post("/events")
+async def create_event(payload: EventCreate, user: dict = Depends(get_current_user)):
+    if payload.format == "in_person" and not (payload.location_address or "").strip():
+        raise HTTPException(400, "Please add a location address for in-person events.")
+    if payload.format == "online" and not (payload.location_url or "").strip():
+        raise HTTPException(400, "Please add a meeting link for online events.")
+    if payload.cost_type == "paid":
+        if payload.cost_amount <= 0:
+            raise HTTPException(400, "Set a price greater than 0 for paid events.")
+        if not (payload.paypal_url or user.get("paypal_url") or "").strip():
+            raise HTTPException(400, "Paid events need a PayPal link.")
+    doc = {
+        "id": str(uuid.uuid4()),
+        "host_id": user["id"],
+        "title": payload.title.strip(),
+        "description": payload.description,
+        "starts_at": payload.starts_at,
+        "format": payload.format,
+        "location_address": payload.location_address,
+        "location_url": payload.location_url,
+        "cost_type": payload.cost_type,
+        "cost_amount": float(payload.cost_amount or 0),
+        "paypal_url": payload.paypal_url or (user.get("paypal_url") if payload.cost_type == "paid" else None),
+        "cover_url": payload.cover_url,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.events.insert_one(doc)
+    return await _event_with_host(doc, user["id"])
+
+
+@api.put("/events/{event_id}")
+async def update_event(event_id: str, payload: EventUpdate, user: dict = Depends(get_current_user)):
+    e = await db.events.find_one({"id": event_id}, {"_id": 0})
+    if not e:
+        raise HTTPException(404, "Event not found")
+    if e["host_id"] != user["id"]:
+        raise HTTPException(403, "Only the host can edit this event.")
+    updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+    if updates:
+        await db.events.update_one({"id": event_id}, {"$set": updates})
+    fresh = await db.events.find_one({"id": event_id}, {"_id": 0})
+    return await _event_with_host(fresh, user["id"])
+
+
+@api.delete("/events/{event_id}")
+async def delete_event(event_id: str, user: dict = Depends(get_current_user)):
+    e = await db.events.find_one({"id": event_id}, {"_id": 0})
+    if not e:
+        raise HTTPException(404, "Event not found")
+    if e["host_id"] != user["id"]:
+        raise HTTPException(403, "Only the host can delete this event.")
+    await db.events.delete_one({"id": event_id})
+    await db.event_rsvps.delete_many({"event_id": event_id})
+    return {"deleted": True}
+
+
+@api.post("/events/{event_id}/rsvp")
+async def toggle_rsvp(event_id: str, user: dict = Depends(get_current_user)):
+    e = await db.events.find_one({"id": event_id}, {"_id": 0})
+    if not e:
+        raise HTTPException(404, "Event not found")
+    existing = await db.event_rsvps.find_one({"event_id": event_id, "user_id": user["id"]}, {"_id": 0})
+    if existing:
+        await db.event_rsvps.delete_one({"event_id": event_id, "user_id": user["id"]})
+        return {"rsvped": False}
+    await db.event_rsvps.insert_one({
+        "event_id": event_id,
+        "user_id": user["id"],
+        "status": "going",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return {"rsvped": True}
+
+
+@api.get("/events/{event_id}/rsvps")
+async def list_rsvps(event_id: str):
+    cursor = db.event_rsvps.find({"event_id": event_id}, {"_id": 0}).sort("created_at", 1).limit(500)
+    rsvps = await cursor.to_list(length=500)
+    out = []
+    for r in rsvps:
+        u = await db.users.find_one({"id": r["user_id"]}, {"_id": 0})
+        if u:
+            out.append({
+                "username": u["username"],
+                "display_name": u["display_name"],
+                "avatar_url": u.get("avatar_url"),
+            })
+    return out
 
 
 # ---------------------------------------------------------------------------

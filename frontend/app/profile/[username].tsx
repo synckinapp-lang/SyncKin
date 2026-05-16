@@ -36,6 +36,7 @@ export default function ProfileScreen() {
   const [posts, setPosts] = useState<any[]>([]);
   const [store, setStore] = useState<any>(null);
   const [storeProducts, setStoreProducts] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     if (!username) return;
@@ -52,6 +53,8 @@ export default function ProfileScreen() {
       } else {
         setStoreProducts([]);
       }
+      const evs = await api<any[]>(`/events/by/${username}`);
+      setEvents(evs);
     } catch (e) {
       console.warn(e);
     }
@@ -187,6 +190,51 @@ export default function ProfileScreen() {
               ))}
             </View>
           )
+        ) : tab === "Events" ? (
+          events.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTxt}>
+                {profile.is_self ? "You haven't hosted any events yet." : "No events yet."}
+              </Text>
+              {profile.is_self ? (
+                <Pressable
+                  testID="host-event-from-profile"
+                  onPress={() => router.push("/event/new")}
+                  style={[profStoreStyles.openBtn, { marginTop: Spacing.md }]}
+                >
+                  <Text style={profStoreStyles.openBtnTxt}>Host an event</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <View style={{ padding: Spacing.lg, gap: Spacing.md }}>
+              {events.map((e: any) => (
+                <Pressable
+                  key={e.id}
+                  testID={`profile-event-${e.id}`}
+                  onPress={() => router.push(`/event/${e.id}`)}
+                  style={profEventStyles.card}
+                >
+                  {e.cover_url ? (
+                    <Image source={{ uri: e.cover_url }} style={profEventStyles.cover} />
+                  ) : (
+                    <View style={[profEventStyles.cover, { backgroundColor: Colors.primaryLight, alignItems: "center", justifyContent: "center" }]}>
+                      <Ionicons name="calendar-outline" size={24} color={Colors.primary} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <Text style={profEventStyles.evtDate}>
+                      {new Date(e.starts_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {new Date(e.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                    </Text>
+                    <Text style={profEventStyles.evtTitle} numberOfLines={2}>{e.title}</Text>
+                    <Text style={profEventStyles.evtMeta}>
+                      {e.format === "online" ? "Online" : e.location_address} · {e.cost_type === "paid" ? `$${e.cost_amount.toFixed(0)}` : "Free"}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )
         ) : tab === "Store" ? (
           store ? (
             <View>
@@ -297,4 +345,12 @@ const profStoreStyles = StyleSheet.create({
   priceTag: { position: "absolute", left: 6, bottom: 6, ...Type.label, color: Colors.inverse, backgroundColor: Colors.primary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   openBtn: { paddingHorizontal: Spacing.lg, paddingVertical: 10, borderRadius: Radius.pill, backgroundColor: Colors.primary, minHeight: 40, justifyContent: "center" },
   openBtnTxt: { ...Type.captionMed, color: Colors.inverse },
+});
+
+const profEventStyles = StyleSheet.create({
+  card: { flexDirection: "row", gap: Spacing.md, padding: Spacing.md, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg, alignItems: "center" },
+  cover: { width: 72, height: 72, borderRadius: Radius.sm, backgroundColor: Colors.bgTint },
+  evtDate: { ...Type.label, color: Colors.primary },
+  evtTitle: { ...Type.bodySemi, color: Colors.text, marginTop: 2 },
+  evtMeta: { ...Type.caption, color: Colors.textMuted, marginTop: 2 },
 });
