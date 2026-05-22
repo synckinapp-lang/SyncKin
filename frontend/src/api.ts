@@ -1,4 +1,5 @@
 import { storage } from "@/src/utils/storage";
+import { Platform } from "react-native";
 
 const BASE = process.env.EXPO_PUBLIC_BACKEND_URL || "";
 const TOKEN_KEY = "synckin_token";
@@ -38,14 +39,24 @@ export async function api<T = any>(path: string, opts: Options = {}): Promise<T>
   return data as T;
 }
 
-// Cloudinary direct upload (unsigned preset). Returns secure_url or null if not configured.
+// Cloudinary direct upload (unsigned preset). Handles web (Blob) and native (RN file URI).
+// Returns secure_url or null if not configured.
 export async function uploadToCloudinary(uri: string, kind: "image" | "video"): Promise<string | null> {
   const cloud = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const preset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
   if (!cloud || !preset) return null;
   const form = new FormData();
-  // @ts-ignore — react-native FormData supports { uri, name, type }
-  form.append("file", { uri, name: "upload", type: kind === "video" ? "video/mp4" : "image/jpeg" });
+  if (Platform.OS === "web") {
+    // On web, fetch the picked URI (data:, blob:, or http URL) as a real Blob —
+    // FormData on web can't serialize the RN { uri, name, type } object shape.
+    const blobRes = await fetch(uri);
+    const blob = await blobRes.blob();
+    const filename = kind === "video" ? "upload.mp4" : "upload.jpg";
+    form.append("file", blob, filename);
+  } else {
+    // @ts-ignore — React Native FormData supports { uri, name, type }
+    form.append("file", { uri, name: kind === "video" ? "upload.mp4" : "upload.jpg", type: kind === "video" ? "video/mp4" : "image/jpeg" });
+  }
   form.append("upload_preset", preset);
   const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/${kind}/upload`, {
     method: "POST",

@@ -1,16 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
+  ActivityIndicator, Dimensions, FlatList, Image, Pressable, RefreshControl,
+  StyleSheet, Text, View,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/src/api";
 import { useAuth } from "@/src/auth";
@@ -28,8 +22,14 @@ type Post = {
   author: { id: string; username: string; display_name: string; avatar_url: string | null } | null;
 };
 
+const LOGO = "https://customer-assets.emergentagent.com/job_neurokind-app/artifacts/ojs1129i_2-removebg-preview-2-removebg-preview.png";
+
 export default function ForYou() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const { height: screenHeight } = Dimensions.get("window");
+  // TikTok-style: each post takes the full viewport minus header + tab bar (~120px).
+  const cardHeight = Math.max(520, screenHeight - 120 - insets.top - insets.bottom);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -43,20 +43,10 @@ export default function ForYou() {
     }
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      await load();
-      setLoading(false);
-    })();
-  }, [load]);
-
+  useEffect(() => { (async () => { await load(); setLoading(false); })(); }, [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
+  const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
   const toggle = async (id: string, action: "like" | "save") => {
     setPosts((cur) =>
@@ -65,7 +55,6 @@ export default function ForYou() {
     try {
       await api(`/posts/${id}/${action}`, { method: "POST" });
     } catch {
-      // revert on failure
       setPosts((cur) =>
         cur.map((p) => (p.id === id ? { ...p, [action === "like" ? "liked" : "saved"]: !(action === "like" ? p.liked : p.saved) } : p))
       );
@@ -74,8 +63,8 @@ export default function ForYou() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <Header user={user} />
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <Header />
         <ActivityIndicator color={Colors.primary} style={{ marginTop: 64 }} />
       </SafeAreaView>
     );
@@ -83,19 +72,34 @@ export default function ForYou() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]} testID="for-you-screen">
-      <Header user={user} />
+      <Header />
       <FlatList
         data={posts}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={{ paddingBottom: Spacing.xl }}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={cardHeight}
+        snapToAlignment="start"
+        decelerationRate="fast"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
-        renderItem={({ item }) => <PostCard post={item} onLike={() => toggle(item.id, "like")} onSave={() => toggle(item.id, "save")} />}
-        ListEmptyComponent={<Text style={styles.empty}>No posts yet. Be the first to share.</Text>}
+        renderItem={({ item }) => (
+          <PostCard
+            post={item}
+            height={cardHeight}
+            onLike={() => toggle(item.id, "like")}
+            onSave={() => toggle(item.id, "save")}
+          />
+        )}
+        ListEmptyComponent={
+          <View style={[styles.empty, { height: cardHeight }]}>
+            <Text style={styles.emptyText}>No posts yet.</Text>
+            <Text style={styles.emptySub}>Tap the + to share something.</Text>
+          </View>
+        }
       />
       <Pressable
         testID="fab-create-post"
         onPress={() => router.push("/create-post")}
-        style={styles.fab}
+        style={[styles.fab, { bottom: Spacing.lg + insets.bottom }]}
       >
         <Ionicons name="add" size={28} color={Colors.inverse} />
       </Pressable>
@@ -103,110 +107,165 @@ export default function ForYou() {
   );
 }
 
-function Header({ user }: { user: any }) {
+function Header() {
   return (
     <View style={styles.header}>
-      <Image
-        source={{ uri: "https://customer-assets.emergentagent.com/job_neurokind-app/artifacts/ojs1129i_2-removebg-preview-2-removebg-preview.png" }}
-        style={styles.headerLogo}
-        resizeMode="contain"
-      />
-      <Pressable
-        testID="header-profile-btn"
-        onPress={() => router.push(`/profile/${user?.username}`)}
-        style={styles.avatarBtn}
-      >
-        {user?.avatar_url ? (
-          <Image source={{ uri: user.avatar_url }} style={styles.avatarImg} />
-        ) : (
-          <View style={[styles.avatarImg, { backgroundColor: Colors.primaryLight, alignItems: "center", justifyContent: "center" }]}>
-            <Text style={styles.avatarInitial}>{(user?.display_name?.[0] || "?").toUpperCase()}</Text>
-          </View>
-        )}
-      </Pressable>
+      <Image source={{ uri: LOGO }} style={styles.headerLogo} resizeMode="contain" />
     </View>
   );
 }
 
-function PostCard({ post, onLike, onSave }: { post: Post; onLike: () => void; onSave: () => void }) {
+function PostCard({ post, height, onLike, onSave }: { post: Post; height: number; onLike: () => void; onSave: () => void }) {
+  const hasMedia = !!post.media_url;
   return (
-    <View style={styles.card} testID={`post-${post.id}`}>
-      <Pressable
-        style={styles.row}
-        onPress={() => post.author && router.push(`/profile/${post.author.username}`)}
-      >
-        {post.author?.avatar_url ? (
-          <Image source={{ uri: post.author.avatar_url }} style={styles.smallAvatar} />
-        ) : (
-          <View style={[styles.smallAvatar, { backgroundColor: Colors.primaryLight, alignItems: "center", justifyContent: "center" }]}>
-            <Text style={styles.smallAvatarInitial}>{post.author?.display_name?.[0]?.toUpperCase()}</Text>
+    <View style={[styles.card, { height }]} testID={`post-${post.id}`}>
+      {hasMedia ? (
+        <Image source={{ uri: post.media_url! }} style={styles.media} resizeMode="cover" />
+      ) : (
+        <View style={styles.textPostWrap}>
+          <Text style={styles.textPostBody}>{post.caption}</Text>
+          {post.hashtags?.length ? (
+            <View style={styles.textPostTags}>
+              {post.hashtags.map((t) => (
+                <Text key={t} style={styles.textPostTag}>#{t}</Text>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      )}
+
+      {hasMedia ? <View style={styles.overlay} pointerEvents="none" /> : null}
+
+      <View style={styles.bottomInfo} pointerEvents="box-none">
+        <Pressable
+          style={styles.authorRow}
+          onPress={() => post.author && router.push(`/profile/${post.author.username}`)}
+        >
+          {post.author?.avatar_url ? (
+            <Image source={{ uri: post.author.avatar_url }} style={styles.authorAvatar} />
+          ) : (
+            <View style={[styles.authorAvatar, styles.authorAvatarPh]}>
+              <Text style={styles.authorInitial}>{post.author?.display_name?.[0]?.toUpperCase()}</Text>
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={hasMedia ? styles.authorNameOnMedia : styles.authorName}>{post.author?.display_name}</Text>
+            <Text style={hasMedia ? styles.authorHandleOnMedia : styles.authorHandle}>@{post.author?.username}</Text>
           </View>
-        )}
-        <View style={{ flex: 1 }}>
-          <Text style={styles.name}>{post.author?.display_name}</Text>
-          <Text style={styles.handle}>@{post.author?.username}</Text>
-        </View>
-      </Pressable>
+        </Pressable>
+        {hasMedia && post.caption ? (
+          <Text style={styles.captionOnMedia} numberOfLines={3}>{post.caption}</Text>
+        ) : null}
+        {hasMedia && post.hashtags?.length ? (
+          <View style={styles.tagRowOnMedia}>
+            {post.hashtags.map((t) => (
+              <Text key={t} style={styles.tagOnMedia}>#{t}</Text>
+            ))}
+          </View>
+        ) : null}
+      </View>
 
-      {post.media_url ? (
-        <Image source={{ uri: post.media_url }} style={styles.media} resizeMode="cover" />
-      ) : null}
-
-      {post.caption ? <Text style={styles.caption}>{post.caption}</Text> : null}
-      {post.hashtags?.length ? (
-        <View style={styles.tagRow}>
-          {post.hashtags.map((t) => (
-            <Text key={t} style={styles.tag}>#{t}</Text>
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.actions}>
-        <Pressable testID={`like-${post.id}`} onPress={onLike} style={styles.actionBtn} hitSlop={8}>
-          <Ionicons name={post.liked ? "heart" : "heart-outline"} size={24} color={post.liked ? Colors.accent : Colors.text} />
-        </Pressable>
-        <Pressable testID={`comment-${post.id}`} onPress={() => router.push(`/post/${post.id}`)} style={styles.actionBtn} hitSlop={8}>
-          <Ionicons name="chatbubble-outline" size={22} color={Colors.text} />
-        </Pressable>
-        <Pressable testID={`share-${post.id}`} style={styles.actionBtn} hitSlop={8}>
-          <Ionicons name="paper-plane-outline" size={22} color={Colors.text} />
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        <Pressable testID={`save-${post.id}`} onPress={onSave} style={styles.actionBtn} hitSlop={8}>
-          <Ionicons name={post.saved ? "bookmark" : "bookmark-outline"} size={22} color={post.saved ? Colors.primary : Colors.text} />
-        </Pressable>
+      <View style={styles.actions} pointerEvents="box-none">
+        <ActionBtn
+          icon={post.liked ? "heart" : "heart-outline"}
+          color={post.liked ? Colors.accent : (hasMedia ? Colors.inverse : Colors.text)}
+          onPress={onLike}
+          testID={`like-${post.id}`}
+          onMedia={hasMedia}
+        />
+        <ActionBtn
+          icon="chatbubble-outline"
+          color={hasMedia ? Colors.inverse : Colors.text}
+          onPress={() => router.push(`/post/${post.id}`)}
+          testID={`comment-${post.id}`}
+          onMedia={hasMedia}
+        />
+        <ActionBtn
+          icon="paper-plane-outline"
+          color={hasMedia ? Colors.inverse : Colors.text}
+          onPress={() => {}}
+          testID={`share-${post.id}`}
+          onMedia={hasMedia}
+        />
+        <ActionBtn
+          icon={post.saved ? "bookmark" : "bookmark-outline"}
+          color={post.saved ? Colors.primary : (hasMedia ? Colors.inverse : Colors.text)}
+          onPress={onSave}
+          testID={`save-${post.id}`}
+          onMedia={hasMedia}
+        />
       </View>
     </View>
   );
 }
 
+function ActionBtn({ icon, color, onPress, testID, onMedia }: any) {
+  return (
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      style={[styles.actionBtn, onMedia && styles.actionBtnOnMedia]}
+      hitSlop={8}
+    >
+      <Ionicons name={icon} size={28} color={color} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
-  headerLogo: { width: 130, height: 44 },
-  brand: { ...Type.h2, color: Colors.text },
-  brandSub: { ...Type.label, color: Colors.primary, marginTop: -2 },
-  avatarBtn: { width: 40, height: 40, borderRadius: 20, overflow: "hidden" },
-  avatarImg: { width: 40, height: 40, borderRadius: 20 },
-  avatarInitial: { ...Type.bodySemi, color: Colors.primary },
-  card: { padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
-  row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm },
-  smallAvatar: { width: 36, height: 36, borderRadius: 18 },
-  smallAvatarInitial: { ...Type.bodySemi, color: Colors.primary },
-  name: { ...Type.bodySemi, color: Colors.text },
-  handle: { ...Type.caption, color: Colors.textMuted },
-  media: { width: "100%", aspectRatio: 1, borderRadius: Radius.md, marginTop: Spacing.xs, backgroundColor: Colors.bgTint },
-  caption: { ...Type.body, color: Colors.text, marginTop: Spacing.sm },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.xs, marginTop: Spacing.xs },
-  tag: { ...Type.captionMed, color: Colors.primary },
-  actions: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginTop: Spacing.sm },
-  actionBtn: { padding: 6, minWidth: 36, minHeight: 36, alignItems: "center", justifyContent: "center" },
+  header: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, alignItems: "center" },
+  headerLogo: { width: 110, height: 36 },
+  card: {
+    width: "100%",
+    backgroundColor: Colors.bgSoft,
+    position: "relative",
+    justifyContent: "flex-end",
+    overflow: "hidden",
+  },
+  media: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" },
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.18)" },
+  // Centered text post
+  textPostWrap: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.xxl,
+    paddingBottom: 200,
+  },
+  textPostBody: { ...Type.h2, color: Colors.text, textAlign: "center", lineHeight: 36 },
+  textPostTags: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm, marginTop: Spacing.lg, justifyContent: "center" },
+  textPostTag: { ...Type.bodySemi, color: Colors.primary },
+  bottomInfo: { padding: Spacing.lg, paddingRight: 80, gap: Spacing.xs },
+  authorRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  authorAvatar: { width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: Colors.inverse },
+  authorAvatarPh: { backgroundColor: Colors.primaryLight, alignItems: "center", justifyContent: "center" },
+  authorInitial: { ...Type.bodySemi, color: Colors.primary },
+  authorName: { ...Type.bodySemi, color: Colors.text },
+  authorHandle: { ...Type.caption, color: Colors.textMuted },
+  authorNameOnMedia: { ...Type.bodySemi, color: Colors.inverse, textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 4 },
+  authorHandleOnMedia: { ...Type.caption, color: "rgba(255,255,255,0.85)", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 4 },
+  captionOnMedia: { ...Type.body, color: Colors.inverse, marginTop: Spacing.xs, textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 4 },
+  tagRowOnMedia: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.xs, marginTop: 2 },
+  tagOnMedia: { ...Type.captionMed, color: Colors.inverse, textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 4 },
+  actions: {
+    position: "absolute",
+    right: Spacing.md,
+    bottom: Spacing.lg,
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  actionBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  actionBtnOnMedia: {},
   fab: {
-    position: "absolute", right: Spacing.lg, bottom: Spacing.lg,
+    position: "absolute", right: Spacing.lg,
     width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.primary,
     alignItems: "center", justifyContent: "center",
-    shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  empty: { ...Type.body, color: Colors.textMuted, textAlign: "center", padding: Spacing.xl },
+  empty: { alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.xl },
+  emptyText: { ...Type.h2, color: Colors.text, textAlign: "center" },
+  emptySub: { ...Type.body, color: Colors.textMuted, textAlign: "center" },
 });
