@@ -1,9 +1,11 @@
 import React from "react";
 import { Redirect, Tabs } from "expo-router";
+import { ActivityIndicator, Image, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/src/auth";
-import { ActivityIndicator, View } from "react-native";
 import { Colors, Type } from "@/src/theme";
+
+const LOGO = "https://customer-assets.emergentagent.com/job_neurokind-app/artifacts/ojs1129i_2-removebg-preview-2-removebg-preview.png";
 
 export default function TabsLayout() {
   const { user, loading } = useAuth();
@@ -29,7 +31,8 @@ export default function TabsLayout() {
           paddingTop: 6,
           paddingBottom: 8,
         },
-        tabBarLabelStyle: { ...Type.label, fontSize: 11, marginTop: 2 },
+        tabBarLabelStyle: { ...Type.label, fontSize: 10, marginTop: 2 },
+        tabBarItemStyle: { paddingHorizontal: 0 },
       }}
     >
       <Tabs.Screen
@@ -63,8 +66,23 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="marketplace"
         options={{
-          title: "Marketplace",
+          title: "Shop",
           tabBarIcon: ({ color, size }) => <Ionicons name="storefront-outline" color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profile",
+          tabBarIcon: ({ color, size, focused }) =>
+            user.avatar_url ? (
+              <Image
+                source={{ uri: user.avatar_url }}
+                style={{ width: 24, height: 24, borderRadius: 12, borderWidth: focused ? 2 : 0, borderColor: Colors.primary }}
+              />
+            ) : (
+              <Ionicons name="person-circle-outline" color={color} size={size} />
+            ),
         }}
       />
     </Tabs>
