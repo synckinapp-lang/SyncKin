@@ -4,9 +4,11 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/src/api";
+import { useToast } from "@/src/toast";
 import { Colors, Radius, Spacing, Type } from "@/src/theme";
 
 export default function NewGroup() {
+  const toast = useToast();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [rules, setRules] = useState("");
@@ -14,18 +16,23 @@ export default function NewGroup() {
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
+    if (submitting) return;
     setErr(null);
     if (name.trim().length < 2) {
       setErr("Group name must be at least 2 characters.");
+      toast("error", "Group name must be at least 2 characters.");
       return;
     }
     setSubmitting(true);
     try {
       const ruleList = rules.split("\n").map((r) => r.trim()).filter(Boolean);
       const g = await api<any>("/groups", { method: "POST", body: { name: name.trim(), description: description.trim(), rules: ruleList } });
+      toast("success", `Group "${g.name}" created`);
       router.replace(`/group/${g.id}`);
     } catch (e: any) {
-      setErr(e.message || "Could not create group");
+      const msg = e.message || "Could not create group";
+      setErr(msg);
+      toast("error", msg);
     } finally { setSubmitting(false); }
   };
 

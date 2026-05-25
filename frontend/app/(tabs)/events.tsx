@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/src/api";
 import { Colors, Radius, Spacing, Type } from "@/src/theme";
+import { TopPills } from "@/src/components/TopPills";
 
 type SyncEvent = {
   id: string;
@@ -65,6 +66,7 @@ export default function Events() {
           <Ionicons name="add-circle" size={28} color={Colors.primary} />
         </Pressable>
       </View>
+      <TopPills active="events" />
 
       <ScrollView
         horizontal

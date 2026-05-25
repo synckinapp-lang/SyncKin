@@ -10,10 +10,12 @@ import * as ImagePicker from "expo-image-picker";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { api, isCloudinaryConfigured, uploadToCloudinary } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { useToast } from "@/src/toast";
 import { Colors, Radius, Spacing, Type } from "@/src/theme";
 
 export default function NewEvent() {
   const { user } = useAuth();
+  const toast = useToast();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [starts, setStarts] = useState<Date>(() => {
@@ -45,14 +47,15 @@ export default function NewEvent() {
   };
 
   const submit = async () => {
+    if (submitting) return;
     setErr(null);
-    if (title.trim().length < 2) { setErr("Add a title."); return; }
-    if (format === "in_person" && !address.trim()) { setErr("Add a location address."); return; }
-    if (format === "online" && !meetingUrl.trim()) { setErr("Add a meeting link."); return; }
+    if (title.trim().length < 2) { setErr("Add a title."); toast("error", "Add a title."); return; }
+    if (format === "in_person" && !address.trim()) { setErr("Add a location address."); toast("error", "Add a location address."); return; }
+    if (format === "online" && !meetingUrl.trim()) { setErr("Add a meeting link."); toast("error", "Add a meeting link."); return; }
     if (costType === "paid") {
       const a = parseFloat(amount);
-      if (isNaN(a) || a <= 0) { setErr("Set a price greater than 0 for paid events."); return; }
-      if (!paypal.trim()) { setErr("Paid events need a PayPal link."); return; }
+      if (isNaN(a) || a <= 0) { setErr("Set a price greater than 0 for paid events."); toast("error", "Set a price greater than 0."); return; }
+      if (!paypal.trim()) { setErr("Paid events need a PayPal link."); toast("error", "Paid events need a PayPal link."); return; }
     }
     setSubmitting(true);
     try {
@@ -60,6 +63,7 @@ export default function NewEvent() {
       if (coverUri) {
         if (!isCloudinaryConfigured()) throw new Error("Image uploads not configured.");
         cover_url = await uploadToCloudinary(coverUri, "image");
+        toast("success", "Cover image uploaded");
       }
       const created = await api<{ id: string }>("/events", {
         method: "POST",
@@ -76,9 +80,12 @@ export default function NewEvent() {
           cover_url,
         },
       });
+      toast("success", "Event published");
       router.replace(`/event/${created.id}`);
     } catch (e: any) {
-      setErr(e.message || "Could not create event");
+      const msg = e.message || "Could not create event";
+      setErr(msg);
+      toast("error", msg);
     } finally {
       setSubmitting(false);
     }

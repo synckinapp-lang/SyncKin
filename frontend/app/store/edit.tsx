@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { api, isCloudinaryConfigured, uploadToCloudinary } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { useToast } from "@/src/toast";
 import { Colors, Radius, Spacing, Type } from "@/src/theme";
 
 type Store = {
@@ -21,6 +22,7 @@ type Store = {
 
 export default function StoreEdit() {
   const { user } = useAuth();
+  const toast = useToast();
   const [store, setStore] = useState<Store | null>(null);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");

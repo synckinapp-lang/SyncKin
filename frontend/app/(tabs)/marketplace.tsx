@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/src/api";
 import { Colors, Radius, Spacing, Type } from "@/src/theme";
+import { TopPills } from "@/src/components/TopPills";
 
 type Store = {
   id: string;
@@ -59,7 +60,7 @@ export default function Marketplace() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]} testID="marketplace-screen">
       <View style={styles.header}>
-        <Text style={styles.title}>Marketplace</Text>
+        <Text style={styles.title}>Shop</Text>
         <Pressable
           testID="store-create-or-edit"
           onPress={() => router.push(mine ? `/store/${mine.id}` : "/store/edit")}
@@ -72,6 +73,7 @@ export default function Marketplace() {
           />
         </Pressable>
       </View>
+      <TopPills active="shop" />
 
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={18} color={Colors.textSubtle} />
